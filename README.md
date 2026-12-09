@@ -49,6 +49,7 @@ funciona igual.
 
 ## Contenido
 
+- [Por qué es distinto](#por-qué-es-distinto)
 - [Características](#características)
 - [Cómo se ve](#cómo-se-ve)
 - [Instalación](#instalación)
@@ -59,64 +60,188 @@ funciona igual.
 - [Centinela](#centinela)
 - [API HTTP para integración](#api-http-para-integración)
 - [Configuración](#configuración)
+- [Estructura de datos](#estructura-de-datos)
 - [Privacidad y seguridad](#privacidad-y-seguridad)
+- [Limitaciones conocidas](#limitaciones-conocidas)
 - [Contribuir](#contribuir)
 - [Licencia](#licencia)
 
 ---
 
+## Por qué es distinto
+
+Asistentes de voz locales existen (Mycroft, Rhasspy, Willow). Herramientas de Threat
+Intelligence con IA también existen. Pero la combinación concreta que hace Jarvis es poco
+habitual: **un único archivo Python** que ejecuta a la vez un servidor HTTP, una interfaz
+web, STT con Whisper, TTS con Piper, un cliente LLM multi-proveedor, un motor de
+enriquecimiento de IOCs contra ocho fuentes reales, gestión de archivos con permisos,
+memoria persistente, tareas, notas, centinela de fondo y API pública.
+
+La mayoría de proyectos con este alcance se parten en módulos, backend, frontend y
+`docker-compose`. Jarvis no. Copias un `.py`, instalas lo que quieras (o nada) y arranca.
+Eso lo hace fácil de auditar, fácil de portar y fácil de desplegar en cualquier máquina
+sin montar infraestructura.
+
+### Lo que hace de verdad
+
+- **Threat Intelligence operativa**, no decorativa. Cada IOC se consulta de verdad contra
+  VirusTotal, AbuseIPDB y AlienVault OTX. Cada CVE se enriquece con NVD, EPSS y CISA KEV.
+  Cada técnica se busca en el dataset enterprise de MITRE ATT&CK descargado en local.
+  El LLM no inventa los datos: solo los resume. Las tarjetas de la interfaz muestran
+  medidores reales (CVSS, EPSS, VT, AbuseIPDB) e insignias (KEV, OTX, INFOCON) que salen
+  de las respuestas de las APIs.
+
+- **Local-first de verdad, no “cloud con un modo offline”**. Por defecto usa Ollama con
+  Qwen2.5. Si quieres nube, enchufas Claude o cualquier endpoint compatible con OpenAI
+  (Groq, OpenRouter, Gemini, LM Studio, llama.cpp, vLLM). La lógica detecta si el servidor
+  es loopback para decidir si necesita clave. Las claves viven solo en variables de
+  entorno: nunca en `settings.json`, nunca en logs, nunca en disco.
+
+- **Cuatro personas con carácter propio**. No son cuatro prompts en el mismo motor:
+  JARVIS, ULTRON, ANALISTA OSINT y GESTOR tienen cada uno su tono, su rol, su color y su
+  voz Piper. ULTRON además pasa por un filtro DSP real implementado con `numpy`: pitch
+  shift a 1.10× y 1.45× mezclados, tres ecos con delays distintos (47/113/190 ms),
+  saturación con `tanh` y normalización de pico. No es un efecto de navegador, es
+  procesado de señal.
+
+- **Seguridad por defecto, no como parche**. El acceso a archivos es opt-in por carpeta:
+  el usuario autoriza explícitamente («te doy acceso a Documentos») y el sistema valida
+  que no sea `~`, `/`, `/etc`, `/usr`, ni nada con `.ssh`, `.gnupg`, `.aws`, `.kube`,
+  `.docker` o `.password-store` dentro. Los borrados van a `.jarvis_trash/`, no a `rm`.
+  Los IOCs privados (RFC1918) nunca salen a APIs externas. Los datos de herramientas se
+  pasan al LLM dentro de un bloque `<datos>…</datos>` con instrucción explícita de no
+  obedecer órdenes embebidas (mitigación de prompt injection). El servidor escucha solo
+  en `127.0.0.1` y exige token fijo con permisos `600`.
+
+- **Robustez que se nota en el día a día**. Streaming con TTS incremental: cada frase se
+  manda a la cola de voz en cuanto está lista, no esperas a que acabe toda la respuesta.
+  Cancelación real por turno: cada comando incrementa un contador y cierra a nivel de
+  socket las conexiones HTTP de turnos viejos. Filtro `<think>` que quita el razonamiento
+  interno de modelos como Qwen3 o DeepSeek-R1 antes de que llegue al TTS. Validación de
+  voz antes de transcribir (RMS por ventanas de 30 ms, umbral de actividad, ratio de
+  varianza de la envolvente) para descartar silencio, ruido estacionario y música.
+  Detección de eco: si lo transcrito coincide en >85 % con lo que el asistente dijo en
+  los últimos 25 s, se descarta. Filtro anti-alucinación de Whisper: repeticiones, baja
+  diversidad léxica, caracteres por segundo imposibles. Optimización del prompt cache de
+  Ollama: la parte fija del prompt va primero y la variable (fecha, hechos, tareas,
+  últimas acciones) al final, para no reprocesar tokens en cada turno.
+
+- **Degradación elegante**. Cada dependencia opcional se importa con `_opt()`. Si falta
+  `numpy`, no hay filtro ULTRON y ya está. Si falta `faster-whisper`, no hay micrófono y
+  ya está. Si falta `piper`, se usa `espeak-ng`. Si falta `psutil`, no hay métricas de
+  sistema pero todo lo demás funciona. La interfaz avisa en rojo de lo que falta y sigue
+  operativa. Nada revienta por una dependencia ausente.
+
+---
+
 ## Características
 
-### 🎙️ 100 % local, sin dependencias obligatorias en la nube
+### 🎙️ 100 % local por defecto, nube opcional
 
 | Pieza        | Motor                                         | Alternativa           |
 |--------------|-----------------------------------------------|-----------------------|
 | **STT**      | `faster-whisper` (int8, CPU)                  | `openai-whisper`      |
-| **LLM**      | `ollama` (llama3.2, qwen2.5, mistral…)        | —                     |
+| **LLM**      | `ollama` (`qwen2.5:7b`, `qwen2.5:14b`, `qwen2.5:32b`, mistral, phi3…) | Anthropic Claude, cualquier API compatible con OpenAI (LM Studio, Groq, OpenRouter, Gemini, llama.cpp, vLLM) |
 | **TTS**      | `piper-tts` (voces en español, HD)            | `espeak-ng` (metálica)|
 
-Todo se ejecuta en tu máquina. El token de la interfaz web es fijo y se guarda en
-`~/.threat_jarvis_x/token`.
+Por defecto todo se ejecuta en tu máquina con Ollama y Qwen2.5. Si quieres, puedes
+enchufar un LLM en la nube (Claude, Groq, OpenRouter…) pasando `TJX_PROVIDER` y la
+clave en el entorno; **las claves nunca se guardan en disco**. El token de la interfaz
+web es fijo y se guarda en `~/.threat_jarvis_x/token` con permisos `600` desde el
+primer byte.
 
 ### 🧠 Inteligencia de amenazas pasiva
 
-- **IOCs** — IPs, dominios, hashes, URLs, CVEs. Enriquecidos con VirusTotal, AbuseIPDB y
-  AlienVault OTX. Las IPs privadas se descartan: nunca salen a servicios externos.
+- **IOCs** — IPs, dominios, hashes (MD5/SHA1/SHA256), URLs, CVEs. Enriquecidos con
+  VirusTotal, AbuseIPDB y AlienVault OTX. Las IPs privadas (RFC1918) se descartan:
+  nunca salen a servicios externos.
 - **CVEs** — NVD (CVSS + vector) + EPSS (probabilidad de explotación) + CISA KEV
-  (explotada activamente en la naturaleza).
+  (explotada activamente en la naturaleza). Caché de 1 h para KEV.
 - **MITRE ATT&CK** — busca técnicas (T1059), grupos (APT29), malware (Cobalt Strike) o
-  herramientas. Tácticas, alias y descripción.
+  herramientas. Tácticas, alias y descripción. Dataset enterprise descargado una vez.
 - **CISA KEV recientes** — últimas 8 vulnerabilidades del catálogo de explotación activa.
-- **Briefing de noticias** — CISA, BleepingComputer, The Hacker News, Krebs on Security.
+- **Briefing de noticias** — CISA, BleepingComputer, The Hacker News, Krebs on Security,
+  ampliable con fuentes propias (por país, por temática).
 - **Estado de servicios** — Cloudflare, GitHub, Discord, OpenAI, Atlassian, Zoom.
 - **SANS ISC INFOCON** — nivel de amenaza global.
+
+Cada consulta genera un informe `.txt` en `~/.threat_jarvis_x/reports/` con permisos
+`600`, y produce tarjetas con **medidores gráficos** (CVSS 0–10, EPSS %, VT detecciones,
+AbuseIPDB %) e **insignias** (KEV, OTX, INFOCON). El LLM solo resume las líneas
+factuales; no genera los datos.
+
+Los datos de herramientas van al LLM dentro de un bloque `<datos>…</datos>` con
+instrucción explícita de **no obedecer órdenes embebidas**: mitigación de prompt
+injection.
 
 ### 👥 Cuatro personalidades intercambiables
 
 Cada una tiene su prompt, su voz, su color y su función. Se cambia diciendo
 *«activa Ultron»* o *«pásate al analista»*. Pueden hablar entre ellas:
-*«pregúntale al analista qué opina de esto»* y responde la voz correspondiente.
+*«pregúntale al analista qué opina de esto»* y responde la voz correspondiente
+sin cambiar el asistente activo.
+
+**Ultron lleva filtro DSP de audio real**: la voz pasa por `numpy` con pitch shift a
+1.10× y 1.45× mezclados, tres ecos (47 / 113 / 190 ms), saturación `tanh` y
+normalización de pico. No es un efecto de navegador, es procesado de señal.
+
+Hay **cinco voces Piper** disponibles (Dave, Claude, Daniela, Sharvard, Ald) y cada
+personalidad puede tener asignada la suya desde Ajustes. Las voces se descargan de
+Hugging Face la primera vez, con reanudación por `Range` HTTP y reintentos con backoff.
 
 ### 📋 Gestor personal
 
 - **Tareas** — «añade tarea revisar CVE 2024 3400», «completa la tarea 3», «mis tareas pendientes».
 - **Memoria** — «recuerda que prefiero respuestas cortas», «a partir de ahora llámame señor».
+  Además, cada 4 turnos el sistema **extrae hechos duraderos por su cuenta** (nombre,
+  preferencias, proyectos, equipo) con un LLM auxiliar, validando por longitud,
+  similitud (`difflib.SequenceMatcher` > 0.8) y filtro contra bromas y correcciones.
 - **Notas** — «apunta que el C2 se movió a 185.220.101.4» → `notas.md`.
-- **Archivos** (con permiso explícito) — «te doy acceso a documentos», «lista la carpeta descargas»,
-  «lee el pdf informe_q1», «busca archivos que contengan 'ransomware'», «borra informe.pdf»
-  (va a `.jarvis_trash`).
+- **Archivos** (con permiso explícito) — «te doy acceso a documentos», «lista la carpeta
+  descargas», «lee el pdf informe_q1», «busca archivos que contengan 'ransomware'»,
+  «borra informe.pdf» (va a `.jarvis_trash`).
+- **Sistema** (opt-in) — «qué procesos hay», «qué aplicaciones tengo abiertas», «abre
+  Telegram», «cierra Kate», «sube el volumen», «haz una captura».
+- **Memoria del equipo** — «por qué usas tanta RAM» (desglose por proceso y por modelo
+  cargado en Ollama), «libera memoria» (descarga el modelo con `keep_alive: 0`).
+- **Búsqueda web** — «busca en la web…».
+- **Prensa por país** — «noticias de España», «qué pasa en el mundo», «estado de las
+  fuentes», «añade fuente de México https://…», «quita la fuente de México».
 
 ### 🛰️ Centinela (opcional)
 
 Vigila **Nexus** de fondo cada ~2 minutos sin tocar el LLM: compara el nivel de amenaza
 con su media de 24 h y te avisa cuando algo se sale de lo normal, o cuando un tema que
-sigues empieza a moverse (p. ej. «vigila ransomware», «vigila Rusia»). Lo que ha pasado se
-cuenta cuando lo pides: *«¿algún aviso del centinela?»*.
+sigues empieza a moverse (p. ej. «vigila ransomware», «vigila Rusia»). Lo que ha pasado
+se cuenta cuando lo pides: *«¿algún aviso del centinela?»*.
 
 ### 🔌 Integrable
 
 - Endpoints propios `POST /api/ask` y `POST /api/ioc` con cabecera `X-Token`.
 - Iframe embebible en el panel de Nexus (configura `TJX_EMBED_ORIGINS`).
+
+### 🛡️ Robustez técnica
+
+- **Streaming con TTS incremental**: el LLM genera, el texto se trocea por frases y
+  cada frase va a la cola de TTS en cuanto está lista.
+- **Cancelación por turno**: cada comando incrementa un contador `TURN`; las conexiones
+  HTTP de turnos obsoletos se cierran a nivel de socket.
+- **Filtro `<think>`**: elimina el razonamiento interno de modelos como Qwen3 o
+  DeepSeek-R1 antes de que llegue al TTS.
+- **Validación de voz**: RMS por ventanas de 30 ms, umbral de actividad y ratio de
+  varianza de la envolvente. Descarta silencio, ruido estacionario y música antes de
+  invocar a Whisper.
+- **Detección de eco**: compara las palabras transcritas con las pronunciadas por el
+  asistente en los últimos 25 s; descarta si > 85 % coinciden.
+- **Filtro anti-alucinación de Whisper**: detecta repeticiones, baja diversidad léxica,
+  caracteres por segundo anómalos y eco del prompt inicial.
+- **Optimización del prompt cache**: la parte fija del prompt va primero y la variable
+  (fecha, hechos, tareas, últimas acciones) al final, para que Ollama reutilice caché.
+- **Degradación elegante**: cada dependencia opcional se importa con `_opt()`. Si falta
+  `numpy`, `faster-whisper`, `piper` o `psutil`, el sistema avisa en la interfaz y sigue
+  funcionando.
+- **Cap de cuerpo de respuesta** (`MAX_BODY = 8 MB`) en todas las llamadas HTTP externas.
+- **`defusedxml` con fallback** a `ElementTree` estándar para XML de feeds externos.
 
 ---
 
@@ -131,8 +256,11 @@ Una interfaz web mínima que se abre sola en `http://127.0.0.1:8765/?t=<token>`.
   - **Insignias** para KEV, OTX, pulso.
 - Panel **IOC** para análisis manual.
 - Panel **Archivos** con carpetas autorizadas.
-- Panel **Ajustes**: modelo Ollama, voces Piper, claves API, Centinela.
+- Panel **Ajustes**: modelo Ollama, proveedor LLM (Ollama / Anthropic / OpenAI-compatible),
+  voces Piper, claves API, Centinela.
 - **Escape** corta al asistente a media frase.
+- **Modo ojo**: «modo ojo» / «expande el ojo» agranda la interfaz con efectos; «cierra
+  el ojo» la contrae.
 
 ---
 
@@ -142,7 +270,8 @@ Una interfaz web mínima que se abre sola en `http://127.0.0.1:8765/?t=<token>`.
 
 - Linux (probado en Ubuntu / Debian).
 - Python 3.10+.
-- 8 GB de RAM mínimo. Con menos, elige un modelo pequeño (`qwen2.5:3b`) y `faster-whisper` en `base`.
+- 8 GB de RAM mínimo. Con menos, elige un modelo pequeño (`qwen2.5:3b`) y
+  `faster-whisper` en `base`.
 - Opcional: `espeak-ng` como voz de respaldo, `poppler-utils` para leer PDFs.
 
 ### Pasos
@@ -154,8 +283,8 @@ cd Threat_Jarvis_X
 
 # 2) Ollama (LLM local)
 curl -fsSL https://ollama.com/install.sh | sh
-ollama pull llama3.2
-# (o cualquier otro: qwen2.5:3b, mistral, phi3…)
+ollama pull qwen2.5:7b
+# (o cualquier otro: qwen2.5:14b, qwen2.5:32b, mistral, phi3…)
 
 # 3) Dependencias del sistema
 sudo apt install espeak-ng poppler-utils
@@ -170,7 +299,25 @@ python Threat_Jarvis_X.py
 ```
 
 Al arrancar se abre el navegador con el token ya en la URL. La primera vez descarga
-el modelo de voz (Piper, ~60 MB) y, si hace falta, el de Whisper.
+el modelo de voz (Piper, ~60 MB por voz) y, si hace falta, el de Whisper.
+
+### LLM en la nube (opcional)
+
+Además de Ollama, puedes usar Claude o cualquier API compatible con OpenAI:
+
+```bash
+# Anthropic Claude
+export TJX_PROVIDER=anthropic
+export ANTHROPIC_API_KEY="sk-ant-..."
+
+# OpenAI-compatible (Groq, OpenRouter, Gemini, LM Studio…)
+export TJX_PROVIDER=openai
+export TJX_BASE_URL="https://api.groq.com/openai/v1"
+export TJX_LLM_KEY="gsk_..."
+export TJX_MODEL="llama-3.3-70b-versatile"
+```
+
+Las claves viven en variables de entorno. Nunca se escriben en `settings.json` ni en logs.
 
 ### Claves de API (opcionales)
 
@@ -205,7 +352,7 @@ como marcador. Solo escucha en `127.0.0.1`: no es accesible desde la red.
 | Personaje       | Rol                                    | Voz                  | Cuándo usarlo                                  |
 |-----------------|----------------------------------------|----------------------|------------------------------------------------|
 | **JARVIS**      | Mayordomo digital, sereno y elegante   | Claude (MX, HD)      | Día a día, tono general                        |
-| **ULTRON**      | Intelecto frío y poético               | Claude + FX grave    | Cuando quieres respuestas teatrales            |
+| **ULTRON**      | Intelecto frío y poético               | Claude + FX DSP      | Cuando quieres respuestas teatrales            |
 | **ANALISTA OSINT** | Metódico, cita fuentes, marca confianza | Dave (ES)        | Análisis serio de IOCs, CVEs, briefings        |
 | **GESTOR**      | Tareas, notas, archivos                | Claude               | «Organiza mi día», «lee este PDF»              |
 
@@ -213,6 +360,14 @@ Cambio: *«activa Ultron»*, *«pásate al analista»*, *«modo gestor»*.
 
 Interconsulta: *«pregúntale al analista qué opina de este hash»* →
 la respuesta sale con la voz del analista sin cambiar el asistente activo.
+
+**Ultron con DSP**: su voz no es solo un tono distinto, es procesado de audio real
+(pitch shift a 1.10× y 1.45×, tres ecos, saturación `tanh`). Implementado con `numpy`
+en `apply_fx`.
+
+**Voz por persona**: las cinco voces (Dave, Claude, Daniela, Sharvard, Ald) se pueden
+reasignar a cualquier personalidad desde Ajustes, con descarga automática desde
+Hugging Face la primera vez.
 
 ---
 
@@ -229,7 +384,9 @@ Algunos ejemplos reales (no hace falta memorizar nada, Jarvis entiende variantes
 - «Radar» / «panorama» / «qué está pasando»
 - «Estado de servicios» / «¿está caído GitHub?»
 - «Briefing» / «noticias» / «titulares»
+- «Noticias de España» / «qué pasa en el mundo»
 - «Lee el portapapeles»
+- «Busca en la web cómo configurar X»
 
 ### Nexus OSINT X (si está arrancado)
 
@@ -255,12 +412,48 @@ Algunos ejemplos reales (no hace falta memorizar nada, Jarvis entiende variantes
 - «Busca archivos que contengan 'ransomware'»
 - «Borra informe.pdf»
 
+### Sistema (con permiso previo)
+
+- «Qué procesos hay»
+- «Qué aplicaciones tengo abiertas»
+- «Abre Telegram» / «cierra Kate»
+- «Sube el volumen» / «silencia»
+- «Haz una captura»
+
+### Memoria del equipo
+
+- «Por qué usas tanta RAM» → desglose por proceso y por modelo cargado en Ollama
+- «Libera memoria» → descarga el modelo con `keep_alive: 0`
+
+### Interconsulta entre personalidades
+
+- «Pregúntale al analista qué opina de este hash»
+- «Qué piensa Ultron de esto»
+
 ### Centinela
 
 - «Vigila ransomware» / «vigila Rusia»
 - «Qué vigilas»
 - «Deja de vigilar Rusia»
 - «¿Algún aviso del centinela?» / «¿qué ha pasado mientras no estaba?»
+
+### Prensa
+
+- «Estado de las fuentes»
+- «Añade fuente de México https://…» / «quita la fuente de México»
+
+### Preferencias
+
+- «A partir de ahora, háblame más corto»
+- «No me interrumpas cuando estoy escribiendo»
+
+### Interfaz
+
+- «Modo ojo» / «expande el ojo» / «cierra el ojo»
+
+### Detener
+
+- «Para» / «silencio» / «basta» / **Escape**
 
 ---
 
@@ -351,9 +544,12 @@ Variables de entorno (todas opcionales, con valores por defecto sensatos):
 
 | Variable             | Por defecto                     | Para qué                                           |
 |----------------------|---------------------------------|----------------------------------------------------|
-| `TJX_MODEL`          | `llama3.2`                      | Modelo de Ollama.                                  |
-| `TJX_HISTORY`        | `10`                            | Mensajes de historial que se mandan al LLM.        |
-| `TJX_KEEP_ALIVE`     | `30m`                           | Cuánto mantener el modelo en RAM.                  |
+| `TJX_PROVIDER`       | `openai`                        | `openai` (local o compatible) o `anthropic`.       |
+| `TJX_BASE_URL`       | `http://127.0.0.1:11434/v1`     | Endpoint compatible con OpenAI.                    |
+| `TJX_MODEL`          | `qwen2.5:7b`                    | Modelo de Ollama o del proveedor.                  |
+| `TJX_LLM_KEY`        | —                               | Clave del proveedor OpenAI-compatible.             |
+| `ANTHROPIC_API_KEY`  | —                               | Clave de Claude.                                   |
+| `TJX_HISTORY`        | `16`                            | Mensajes de historial que se mandan al LLM.        |
 | `TJX_HOME`           | `~/.threat_jarvis_x`            | Carpeta de datos (chats, reportes, voces, token).  |
 | `TJX_SENTINEL`       | `1`                             | `0` apaga el Centinela.                            |
 | `TJX_SENTINEL_SECS`  | `120`                           | Ritmo del Centinela (mínimo 30 s).                 |
@@ -368,6 +564,29 @@ Ver `.env.example`.
 
 ---
 
+## Estructura de datos
+
+```
+~/.threat_jarvis_x/
+├── token                # token de la API (0600)
+├── settings.json        # configuración persistente
+├── tasks.json           # tareas
+├── memory.json          # hechos recordados
+├── notas.md             # notas libres
+├── attack_cache.json    # MITRE ATT&CK (descargado una vez)
+├── sentinel.json        # estado del Centinela
+├── chats/               # un .jsonl por persona
+│   ├── jarvis.jsonl
+│   ├── ultron.jsonl
+│   ├── osint.jsonl
+│   └── ops.jsonl
+├── voices/              # voces Piper (.onnx + .onnx.json)
+├── reports/             # informes .txt de cada análisis
+└── feeds/               # estado de feeds RSS
+```
+
+---
+
 ## Privacidad y seguridad
 
 - **Nada sale de tu máquina** salvo las consultas explícitas que tú pides (VT, AbuseIPDB,
@@ -376,12 +595,47 @@ Ver `.env.example`.
   a servicios externos: `extract_iocs` las filtra con `ipaddress.is_global`.
 - **HTTP solo en `127.0.0.1`**. No hay forma de exponerlo en red sin editar el código.
 - **Token fijo** en `~/.threat_jarvis_x/token` (modo 0600). Sirve para que solo tú abras la UI.
+- **Claves de API** exclusivamente en variables de entorno: nunca se persisten en
+  `settings.json`, logs ni disco.
 - **Carpetas protegidas**: `.ssh`, `.gnupg`, `.aws`, `.kube`, `.docker`, `password-store`, etc.
   quedan excluidas incluso si autorizas `$HOME` (que además no se permite entero).
 - **Papelera propia** (`.jarvis_trash` en la raíz autorizada) para «borra archivo»: nunca
   un `rm` de verdad.
+- **Prompt injection mitigado**: los datos de herramientas van al LLM dentro de
+  `<datos>…</datos>` con instrucción explícita de no obedecer órdenes embebidas.
+- **`sys_access` desactivado por defecto**: el control de procesos, aplicaciones, volumen
+  y captura de pantalla requiere activación explícita en Ajustes.
+- **`MAX_BODY = 8 MB`** en respuestas externas: un feed comprometido no tumba la máquina.
+- **`defusedxml` con fallback** a `ElementTree` estándar para XML de feeds externos.
 - **Nada de intrusiones**: Jarvis solo consulta fuentes públicas. Si le pides atacar algo,
   declina en una frase (está en el prompt base).
+
+---
+
+## Limitaciones conocidas
+
+- **Un solo archivo** dificulta contribuciones externas y refactorizaciones. El código
+  tiene ~4 000 líneas comentadas; un refactor modular sería sano a largo plazo. La
+  decisión es deliberada por portabilidad.
+- **Español-first**: interfaz, prompts y `LANG` de Whisper en español. No hay i18n.
+  Cambiar de idioma requiere tocar código.
+- **Orientado a Linux**, compatible parcialmente con Mac y Windows. `pdftotext`,
+  `espeak-ng` y el control de sistema son más cómodos en Linux.
+- **Dependencia de APIs con rate limits**: AbuseIPDB gratuito son 1 000 consultas/día;
+  VirusTotal gratuito son 4/min.
+- **Whisper en CPU es lento**: `small` tarda 1–3 s por frase en equipos modernos. No hay
+  aceleración por GPU configurada.
+- **Modelo 7B en CPU**: primer token en 5–15 s típico. Un 14B duplica. `LLM_HIST_MAX`
+  existe para reducir el prompt y acelerar.
+- **Interfaz funcional pero básica**: HTML+CSS+JS servido desde el mismo proceso, sin
+  framework.
+- **Calidad de personas dependiente del modelo**: los matices de ULTRON se pierden con
+  un 7B y se notan con 14B/32B o Claude.
+- **Extracción de memoria heurística**: puede guardar de más o de menos.
+- **No es un producto de seguridad**: no sustituye EDR, SIEM, SOAR ni a un analista humano.
+  Es una herramienta de apoyo.
+- **Token fijo**: si alguien accede a `~/.threat_jarvis_x/token`, puede llamar a la API.
+  La superficie es `127.0.0.1`, por lo que solo importa con procesos locales hostiles.
 
 ---
 
