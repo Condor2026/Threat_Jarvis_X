@@ -15,7 +15,7 @@ privadas no obligan a publicar nada. Ver [`LICENSE`](LICENSE).
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Local-first](https://img.shields.io/badge/local--first-100%25-success.svg)](#)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama-black.svg)](https://ollama.com/)
-![License](https://img.shields.io/github/license/Condor2026/Threat_Jarvis_X?style=for-the-badge)
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![GitHub issues](https://img.shields.io/github/issues/Condor2026/Threat_Jarvis_X)](https://github.com/Condor2026/Threat_Jarvis_X/issues)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-✓-FCC624?style=for-the-badge&logo=linux&logoColor=black)
@@ -30,7 +30,6 @@ privadas no obligan a publicar nada. Ver [`LICENSE`](LICENSE).
 ![AbuseIPDB](https://img.shields.io/badge/AbuseIPDB-✓-yellow?style=for-the-badge)
 ![AlienVault OTX](https://img.shields.io/badge/AlienVault-OTX-00A6D6?style=for-the-badge&logo=alienvault&logoColor=white)
 ![Stars](https://img.shields.io/github/stars/Condor2026/Threat_Jarvis_X?style=social)
-![License](https://img.shields.io/github/license/Condor2026/Threat_Jarvis_X?style=for-the-badge)
 
 **Threat Jarvis X** (o simplemente **Jarvis**) es un asistente de voz que corre íntegramente
 en tu máquina. Está pensado para analistas de Threat Intelligence y OSINT que quieran
