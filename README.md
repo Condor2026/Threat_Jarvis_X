@@ -7,11 +7,6 @@
 
 ![TheCondor](JARVISX2.jpeg)
 
-Uso, copia y modificación gratis para uso no comercial. Nadie puede venderlo ni
-ofrecerlo como servicio de pago. Si publicas una versión modificada, su código
-fuente debe ser público y estar bajo esta misma licencia. Las modificaciones
-privadas no obligan a publicar nada. Ver [`LICENSE`](LICENSE).
-
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Local-first](https://img.shields.io/badge/local--first-100%25-success.svg)](#)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama-black.svg)](https://ollama.com/)
@@ -30,6 +25,30 @@ privadas no obligan a publicar nada. Ver [`LICENSE`](LICENSE).
 ![AbuseIPDB](https://img.shields.io/badge/AbuseIPDB-✓-yellow?style=for-the-badge)
 ![AlienVault OTX](https://img.shields.io/badge/AlienVault-OTX-00A6D6?style=for-the-badge&logo=alienvault&logoColor=white)
 ![Stars](https://img.shields.io/github/stars/Condor2026/Threat_Jarvis_X?style=social)
+[![Version](https://img.shields.io/github/v/release/Condor2026/Threat_Jarvis_X?style=for-the-badge&color=blue)](https://github.com/Condor2026/Threat_Jarvis_X/releases)
+[![Last commit](https://img.shields.io/github/last-commit/Condor2026/Threat_Jarvis_X?style=for-the-badge&color=brightgreen)](https://github.com/Condor2026/Threat_Jarvis_X/commits)
+[![Repo size](https://img.shields.io/github/repo-size/Condor2026/Threat_Jarvis_X?style=for-the-badge&color=blueviolet)](https://github.com/Condor2026/Threat_Jarvis_X)
+[![Top language](https://img.shields.io/github/languages/top/Condor2026/Threat_Jarvis_X?style=for-the-badge&color=3776AB)](https://github.com/Condor2026/Threat_Jarvis_X)
+[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey?style=for-the-badge)](#)
+[![RAM](https://img.shields.io/badge/RAM-8%20GB%2B-blue?style=for-the-badge)](#)
+[![Docker](https://img.shields.io/badge/Docker-not%20required-lightgrey?style=for-the-badge&logo=docker&logoColor=white)](#)
+[![STT](https://img.shields.io/badge/STT-Whisper-blueviolet?style=for-the-badge)](#)
+[![TTS](https://img.shields.io/badge/TTS-Piper-ff69b4?style=for-the-badge)](#)
+[![Personas](https://img.shields.io/badge/Personas-4-blueviolet?style=for-the-badge)](#)
+[![Intel sources](https://img.shields.io/badge/Intel%20sources-8%2B-blue?style=for-the-badge)](#)
+[![REST API](https://img.shields.io/badge/API-REST-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=for-the-badge)](https://github.com/Condor2026/Threat_Jarvis_X/issues)
+[![Maintained](https://img.shields.io/badge/Maintained-yes-brightgreen?style=for-the-badge)](#)
+[![Made with Python](https://img.shields.io/badge/Made%20with-Python-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+
+---
+
+Uso, copia y modificación gratis para uso no comercial. Nadie puede venderlo ni
+ofrecerlo como servicio de pago. Si publicas una versión modificada, su código
+fuente debe ser público y estar bajo esta misma licencia. Las modificaciones
+privadas no obligan a publicar nada. Ver [`LICENSE`](LICENSE).
+
+---
 
 **Threat Jarvis X** (o simplemente **Jarvis**) es un asistente de voz que corre íntegramente
 en tu máquina. Está pensado para analistas de Threat Intelligence y OSINT que quieran
