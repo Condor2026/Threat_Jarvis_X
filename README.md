@@ -15,7 +15,7 @@ privadas no obligan a publicar nada. Ver [`LICENSE`](LICENSE).
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Local-first](https://img.shields.io/badge/local--first-100%25-success.svg)](#)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama-black.svg)](https://ollama.com/)
-[![License: Non-Commercial Share-Alike](https://img.shields.io/badge/License-NonCommercial%20ShareAlike-orange.svg)](LICENSE)
+![License](https://img.shields.io/github/license/Condor2026/Threat_Jarvis_X?style=for-the-badge)
 [![GitHub issues](https://img.shields.io/github/issues/Condor2026/Threat_Jarvis_X)](https://github.com/Condor2026/Threat_Jarvis_X/issues)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-✓-FCC624?style=for-the-badge&logo=linux&logoColor=black)
