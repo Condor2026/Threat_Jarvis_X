@@ -1,5 +1,5 @@
 # Threat Jarvis X
-
+# BY: CONDOR2026
 > Asistente de voz local para Threat Intelligence y OSINT pasivo. Cuatro personalidades,
 > cero telemetría, un solo archivo.
 
@@ -677,6 +677,10 @@ Reporta falsos positivos del Centinela o problemas con un proveedor de IOCs usan
 MIT © 2025 [Condor](https://github.com/Condor2026). Ver [`LICENSE`](LICENSE).
 
 ---
+
+> Hecho para analistas que prefieren hablarle a su máquina antes que a un SaaS.
+>
+> — [Condor](https://github.com/Condor2026)
 
 > Hecho para analistas que prefieren hablarle a su máquina antes que a un SaaS.
 >
